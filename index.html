@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<title>Check สต็อค</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16a34a">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#111827;--mu:#6b7280;--ok:#16a34a;--okbg:#dcfce7;--wn:#d97706;--wnbg:#fef3c7;--er:#dc2626;--erbg:#fee2e2}
+@media(prefers-color-scheme:dark){:root{--bg:#111827;--card:#1f2937;--tx:#f3f4f6;--mu:#9ca3af;--okbg:#14532d;--wnbg:#78350f;--erbg:#7f1d1d}}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:var(--ok);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;flex:1}button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--ok);color:#fff}
+header button{background:#ffffff33}.g{background:var(--card);color:var(--tx);border:1px solid #8884}
+main{padding:12px;max-width:720px;margin:auto}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.loc{padding:14px;text-align:left}.loc b{font-size:22px;display:block}.loc small{color:var(--mu)}
+.bar{height:6px;background:#8883;border-radius:3px;margin-top:6px}.bar i{display:block;height:100%;background:var(--ok);border-radius:3px}
+#res{border-radius:14px;padding:14px;margin:10px 0;text-align:center;background:var(--card);border:2px solid #8884}
+#res.ok{background:var(--okbg);border-color:var(--ok)}#res.wn{background:var(--wnbg);border-color:var(--wn)}#res.er{background:var(--erbg);border-color:var(--er)}
+#res b{font-size:22px;display:block}video{width:100%;max-height:34vh;background:#000;border-radius:12px;object-fit:cover}
+.row{display:flex;gap:8px;margin:8px 0}input{flex:1;font:inherit;padding:10px;border-radius:10px;border:1px solid #8886;background:var(--card);color:var(--tx);min-width:0}
+.tabs button{flex:1;background:var(--card);color:var(--tx);border:1px solid #8884;padding:8px 4px;font-size:14px}.tabs button.on{background:var(--ok);color:#fff}
+.it{background:var(--card);border-radius:10px;padding:10px;margin:6px 0;border-left:6px solid #8885;display:flex;gap:8px;align-items:center}
+.it.ok{background:var(--okbg);border-left-color:var(--ok)}.it.er{background:var(--erbg);border-left-color:var(--er)}.it.wn{background:var(--wnbg);border-left-color:var(--wn)}
+.it div{flex:1;min-width:0}.it small{color:var(--mu);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:12px;padding:3px 8px;border-radius:99px;color:#fff;white-space:nowrap}.s01{background:var(--ok)}.s02{background:var(--wn)}.s07{background:var(--er)}.sx{background:#6b7280}
+.hide{display:none}
+</style></head><body>
+<header><h1 id="ttl">เลือกที่เก็บสินค้า</h1><button id="back" class="hide">← เปลี่ยนที่เก็บ</button></header>
+<main>
+<section id="home"><p id="info" style="color:var(--mu)"></p><div class="grid" id="locs"></div>
+<p><button class="g" onclick="xf.click()">📥 นำเข้าไฟล์ Excel ใหม่</button><input type="file" id="xf" accept=".xlsx" class="hide"></p></section>
+<section id="scan" class="hide">
+<video id="v" playsinline muted class="hide"></video>
+<div class="row"><button id="cam">📷 เปิดกล้อง</button><input id="man" placeholder="พิมพ์เลขผลิตภัณฑ์ แล้ว Enter" inputmode="numeric"></div>
+<div id="res">สแกนบาร์โค้ดเพื่อตรวจสอบ</div>
+<div id="prog" style="font-weight:600"></div><div class="bar"><i id="pb" style="width:0"></i></div>
+<div class="row tabs" id="tabs"></div>
+<input id="q" placeholder="ค้นหาในรายการ" style="width:100%">
+<div id="list"></div><button id="more" class="g hide" style="width:100%">แสดงเพิ่ม</button>
+<p><button class="g" id="reset">ล้างผลสแกนที่เก็บนี้</button></p></section>
+</main>
+<script src="vendor/xlsx.js"></script><script src="vendor/zxing.js"></script>
+<script>
+const $=id=>document.getElementById(id),ST={'01':'ใช้งานได้','02':'ตรวจสอบคุณภาพ','07':'ระงับ'};
+let D,rows=[],S=new Map,M=new Map,L={},loc=null,sc={},ex=[],tab=0,lim=100;
+const norm=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'');
+const tag=s=>`<span class="tag ${ST[s]?'s'+s:'sx'}">${s} ${ST[s]||''}</span>`;
+function load(d){D=d;rows=d.rows;S.clear();M.clear();L={};
+ rows.forEach((r,i)=>{S.set(r[0],i);if(r[4])M.set(norm(r[4]),i);r.l=d.loc[r[2]];(L[r.l]??=[]).push(i)});home()}
+function find(c){c=c.trim();let i=S.get(c);if(i==null)i=S.get(c.replace(/^0+/,''));if(i==null)i=M.get(norm(c));return i}
+const sv=()=>localStorage.setItem('sc:'+loc,JSON.stringify({sc,ex}));
+function home(){loc=null;stop();$('home').classList.remove('hide');$('scan').classList.add('hide');$('back').classList.add('hide');$('ttl').textContent='เลือกที่เก็บสินค้า';
+ $('info').textContent=`ฐานข้อมูล ${rows.length.toLocaleString()} รายการ`;
+ $('locs').innerHTML=Object.keys(L).sort().map(k=>{const o=JSON.parse(localStorage.getItem('sc:'+k)||'{"sc":{}}'),n=Object.keys(o.sc).length,t=L[k].length;
+  return `<button class="loc g" onclick="pick('${k}')"><b>${k}</b><small>สแกนแล้ว ${n}/${t}</small><div class="bar"><i style="width:${n/t*100}%"></i></div></button>`}).join('')}
+function pick(k){loc=k;const o=JSON.parse(localStorage.getItem('sc:'+k)||'{"sc":{},"ex":[]}');sc=o.sc;ex=o.ex||[];tab=0;lim=100;
+ $('home').classList.add('hide');$('scan').classList.remove('hide');$('back').classList.remove('hide');$('ttl').textContent='ที่เก็บ '+k;res('','สแกนบาร์โค้ดเพื่อตรวจสอบ');draw()}
+function res(c,h){$('res').className=c;$('res').innerHTML=h}
+function draw(){const all=L[loc],n=Object.keys(sc).length;$('prog').textContent=`สแกนแล้ว ${n} / ${all.length} (เหลือ ${all.length-n})`;$('pb').style.width=n/all.length*100+'%';
+ const names=[`ยังไม่สแกน (${all.length-n})`,`สแกนแล้ว (${n})`,`นอกที่เก็บ/ไม่พบ (${ex.length})`];
+ $('tabs').innerHTML=names.map((t,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};lim=100;draw()">${t}</button>`).join('');
+ const q=norm($('q').value);let h='',items;
+ if(tab==2){items=ex.filter(e=>!q||norm(e.c).includes(q));h=items.slice(0,lim).map(e=>`<div class="it ${e.i==null?'er':'wn'}"><div><b>${e.c}</b><small>${e.i==null?'ไม่พบในฐานข้อมูล':'อยู่ที่เก็บ '+rows[e.i].l+' · '+rows[e.i][5]}</small></div>${e.i==null?'':tag(rows[e.i][6])}</div>`).join('')}
+ else{items=all.filter(i=>(tab==1)==(rows[i][0] in sc)&&(!q||rows[i][0].includes(q)||norm(rows[i][4]).includes(q)));
+  h=items.slice(0,lim).map(i=>{const r=rows[i],d=D.mat[r[1]];return `<div class="it ${r[0] in sc?'ok':''}"><div><b>${r[0]}</b><small>${D.nm[r[5]]} · ${d[1]}</small><small>${r[4]||''} ${r[7]}</small></div>${tag(r[6])}</div>`}).join('')}
+ $('list').innerHTML=h||'<p style="color:var(--mu);text-align:center">ไม่มีรายการ</p>';$('more').classList.toggle('hide',items.length<=lim)}
+function beep(f){try{navigator.vibrate?.(80);const a=new AudioContext(),o=a.createOscillator();o.frequency.value=f;o.connect(a.destination);o.start();o.stop(a.currentTime+.12)}catch{}}
+function hit(code){code=code.trim();if(!code||!loc)return;const i=find(code);
+ if(i==null){if(!ex.some(e=>e.c==code))ex.push({c:code,i:null});sv();beep(200);res('er',`<b>✗ ไม่พบในฐานข้อมูล</b>${code}`)}
+ else{const r=rows[i];const t=`${tag(r[6])}<br>${D.nm[r[5]]} · ${D.mat[r[1]][1]}`;
+  if(r.l==loc){const dup=r[0] in sc;sc[r[0]]=Date.now();sv();beep(900);res('ok',`<b>✓ ${r[0]}${dup?' (สแกนซ้ำ)':''}</b>${t}`)}
+  else{if(!ex.some(e=>e.c==code))ex.push({c:code,i});sv();beep(300);res('wn',`<b>⚠ ${r[0]} อยู่ที่เก็บ ${r.l}</b>ไม่ใช่ที่เก็บ ${loc}<br>${t}`)}}
+ draw()}
+$('man').onkeydown=e=>{if(e.key=='Enter'){hit(e.target.value);e.target.value=''}};
+$('q').oninput=()=>{lim=100;draw()};$('more').onclick=()=>{lim+=200;draw()};
+$('back').onclick=home;$('reset').onclick=()=>{if(confirm('ล้างผลสแกนที่เก็บ '+loc+'?')){sc={};ex=[];sv();draw()}};
+// ---- กล้อง ----
+let strm,zx,lastC='',lastT=0;
+function got(c){const n=Date.now();if(c==lastC&&n-lastT<2000)return;lastC=c;lastT=n;hit(c)}
+async function start(){try{
+ if('BarcodeDetector' in window){const det=new BarcodeDetector();strm=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+  v.srcObject=strm;await v.play();(async function loop(){if(!strm)return;try{(await det.detect(v)).forEach(b=>got(b.rawValue))}catch{}setTimeout(loop,150)})()}
+ else{zx=new ZXing.BrowserMultiFormatReader();zx.decodeFromVideoDevice(undefined,'v',r=>r&&got(r.getText()))}
+ v.classList.remove('hide');$('cam').textContent='⏹ ปิดกล้อง'}catch(e){alert('เปิดกล้องไม่ได้: '+e.message+'\n(ต้องใช้ผ่าน https และอนุญาตกล้อง)')}}
+function stop(){strm?.getTracks().forEach(t=>t.stop());strm=null;zx?.reset();zx=null;v.classList.add('hide');$('cam').textContent='📷 เปิดกล้อง'}
+const v=$('v');$('cam').onclick=()=>strm||zx?stop():start();
+// ---- นำเข้า Excel (คอลัมน์เรียงเหมือนไฟล์ IQ09-MT) ----
+$('xf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('info').textContent='กำลังอ่าน Excel...';
+ await new Promise(r=>setTimeout(r,50));
+ const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}).slice(1).filter(r=>r[5]!=='');
+ const mats=new Map,nm=new Map,lc=new Map,ix=(m,k)=>m.has(k)?m.get(k):(m.set(k,m.size),m.size-1),s=x=>x instanceof Date?x.toISOString().slice(0,10):String(x);
+ const d={rows:a.map(r=>[s(r[5]),ix(mats,JSON.stringify([s(r[0]),s(r[1])])),ix(lc,s(r[4])),s(r[3]),s(r[6]),ix(nm,s(r[7])),s(r[8]),s(r[9]),s(r[10])])};
+ d.mat=[...mats.keys()].map(JSON.parse);d.loc=[...lc.keys()];d.nm=[...nm.keys()];
+ try{localStorage.setItem('db',JSON.stringify(d))}catch{alert('ข้อมูลใหญ่เกินที่เก็บในเครื่อง ใช้ได้เฉพาะครั้งนี้')}load(d)};
+// ---- เริ่มต้น ----
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const cached=localStorage.getItem('db');
+cached?load(JSON.parse(cached)):fetch('data.json').then(r=>r.json()).then(load).catch(()=>$('info').textContent='ไม่พบ data.json — กดนำเข้าไฟล์ Excel');
+</script></body></html>
