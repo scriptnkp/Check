@@ -39,7 +39,6 @@ main{padding:12px;max-width:720px;margin:auto}.grid{display:grid;grid-template-c
 <div id="list"></div><button id="more" class="g hide" style="width:100%">แสดงเพิ่ม</button>
 <p><button class="g" id="reset">ล้างผลสแกนที่เก็บนี้</button></p></section>
 </main>
-<script src="vendor/xlsx.js"></script><script src="vendor/zxing.js"></script>
 <script>
 const $=id=>document.getElementById(id),ST={'01':'ใช้งานได้','02':'ตรวจสอบคุณภาพ','07':'ระงับ'};
 let D,rows=[],S=new Map,M=new Map,L={},loc=null,sc={},ex=[],tab=0,lim=100;
@@ -77,10 +76,15 @@ function hit(code){code=code.trim();if(!code||!loc)return;const i=find(code);
 $('man').onkeydown=e=>{if(e.key=='Enter'){hit(e.target.value);e.target.value=''}};
 $('q').oninput=()=>{lim=100;draw()};$('more').onclick=()=>{lim+=200;draw()};
 $('back').onclick=home;$('reset').onclick=()=>{if(confirm('ล้างผลสแกนที่เก็บ '+loc+'?')){sc={};ex=[];sv();draw()}};
+// โหลดไลบรารีเมื่อใช้งาน: ลองไฟล์ในโฟลเดอร์ vendor ก่อน ไม่เจอค่อยใช้ CDN
+const LIB={ZXing:['vendor/zxing.js','https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'],XLSX:['vendor/xlsx.js','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js']};
+async function need(n){for(const u of LIB[n]){if(window[n])return;await new Promise(r=>{const s=document.createElement('script');s.src=u;s.onload=s.onerror=r;document.head.appendChild(s)})}
+ if(!window[n])throw Error('โหลด '+n+' ไม่สำเร็จ (ตรวจว่าอัปโหลดโฟลเดอร์ vendor แล้ว หรือต่ออินเทอร์เน็ต)')}
 // ---- กล้อง ----
 let strm,zx,lastC='',lastT=0;
 function got(c){const n=Date.now();if(c==lastC&&n-lastT<2000)return;lastC=c;lastT=n;hit(c)}
 async function start(){try{
+ if(!('BarcodeDetector' in window))await need('ZXing');
  if('BarcodeDetector' in window){const det=new BarcodeDetector();strm=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
   v.srcObject=strm;await v.play();(async function loop(){if(!strm)return;try{(await det.detect(v)).forEach(b=>got(b.rawValue))}catch{}setTimeout(loop,150)})()}
  else{zx=new ZXing.BrowserMultiFormatReader();zx.decodeFromVideoDevice(undefined,'v',r=>r&&got(r.getText()))}
@@ -89,7 +93,7 @@ function stop(){strm?.getTracks().forEach(t=>t.stop());strm=null;zx?.reset();zx=
 const v=$('v');$('cam').onclick=()=>strm||zx?stop():start();
 // ---- นำเข้า Excel (คอลัมน์เรียงเหมือนไฟล์ IQ09-MT) ----
 $('xf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('info').textContent='กำลังอ่าน Excel...';
- await new Promise(r=>setTimeout(r,50));
+ await need('XLSX');
  const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}).slice(1).filter(r=>r[5]!=='');
  const mats=new Map,nm=new Map,lc=new Map,ix=(m,k)=>m.has(k)?m.get(k):(m.set(k,m.size),m.size-1),s=x=>x instanceof Date?x.toISOString().slice(0,10):String(x);
  const d={rows:a.map(r=>[s(r[5]),ix(mats,JSON.stringify([s(r[0]),s(r[1])])),ix(lc,s(r[4])),s(r[3]),s(r[6]),ix(nm,s(r[7])),s(r[8]),s(r[9]),s(r[10])])};
