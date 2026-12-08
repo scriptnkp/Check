@@ -33,7 +33,7 @@ main{padding:12px;max-width:720px;margin:auto}.grid{display:grid;grid-template-c
 <video id="v" playsinline muted class="hide"></video>
 <div class="row"><button id="cam">📷 เปิดกล้อง</button><input id="man" placeholder="พิมพ์เลขผลิตภัณฑ์" enterkeyhint="search" autocomplete="off" autocapitalize="off"><button id="go">🔍 ตรวจ</button></div>
 <div id="res">สแกนบาร์โค้ดเพื่อตรวจสอบ</div>
-<div id="prog" style="font-weight:600"></div><div class="bar"><i id="pb" style="width:0"></i></div>
+<div id="sbs" style="font-size:13px;color:var(--mu);margin-top:6px"></div><div id="prog" style="font-weight:600"></div><div class="bar"><i id="pb" style="width:0"></i></div>
 <div class="row tabs" id="tabs"></div>
 <input id="q" placeholder="ค้นหาในรายการ" style="width:100%">
 <div id="list"></div><button id="more" class="g hide" style="width:100%">แสดงเพิ่ม</button>
@@ -77,7 +77,7 @@ const go=()=>{const m=$('man');hit(m.value);m.value='';m.focus()};$('go').onclic
 $('q').oninput=()=>{lim=100;draw()};$('more').onclick=()=>{lim+=200;draw()};
 $('back').onclick=home;$('reset').onclick=()=>{if(confirm('ล้างผลสแกนที่เก็บ '+loc+'?')){sc={};ex=[];sv();if(sb)sb.from('scans').delete().eq('loc',loc).then(()=>{});draw()}};
 // โหลดไลบรารีเมื่อใช้งาน: ลองไฟล์ในโฟลเดอร์ vendor ก่อน ไม่เจอค่อยใช้ CDN
-const LIB={ZXing:['vendor/zxing.js','https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'],supabase:['vendor/supabase.js','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'],XLSX:['vendor/xlsx.js','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js']};
+const LIB={ZXing:['vendor/zxing.js','https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'],supabase:['vendor/supabase.js','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js'],XLSX:['vendor/xlsx.js','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js']};
 async function need(n){for(const u of LIB[n]){if(window[n])return;await new Promise(r=>{const s=document.createElement('script');s.src=u;s.onload=s.onerror=r;document.head.appendChild(s)})}
  if(!window[n])throw Error('โหลด '+n+' ไม่สำเร็จ (ตรวจว่าอัปโหลดโฟลเดอร์ vendor แล้ว หรือต่ออินเทอร์เน็ต)')}
 // ---- กล้อง ----
@@ -102,14 +102,15 @@ $('xf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('info').text
 // ---- ซิงค์ออนไลน์ (Supabase) — ปล่อยว่างไว้ = ใช้เฉพาะในเครื่อง ----
 const SB_URL='https://capsazbhdctvjvrqrwsd.supabase.co',SB_KEY='sb_publishable_F_tZcwYadtsMyF0eQftiFQ_jcBQZQyM';   // <<< ใส่ Project URL และ anon public key ตรงนี้
 let sb,ch,qd=JSON.parse(localStorage.getItem('q')||'[]');
+const st=t=>{const e=$('sbs');if(e)e.textContent=t};
 const dev=()=>localStorage.dev||(localStorage.dev=prompt('ชื่อเครื่อง/ผู้สแกน')||'ไม่ระบุ');
 function merge(x){if(x.kind=='ok')sc[x.code]=+new Date(x.scanned_at);else if(!ex.some(e=>e.c==x.code))ex.push({c:x.code,i:x.kind=='other'?find(x.code):null})}
-async function flush(){if(!sb||!qd.length)return;const q=qd;qd=[];const{error}=await sb.from('scans').upsert(q);if(error)qd=q.concat(qd);localStorage.q=JSON.stringify(qd)}
+async function flush(){if(!sb||!qd.length)return;const q=qd;qd=[];const{error}=await sb.from('scans').upsert(q);if(error){qd=q.concat(qd);st('🔴 ส่งขึ้นเซิร์ฟเวอร์ไม่ได้: '+error.message+' · รอส่ง '+qd.length+' รายการ')}else st('🟢 ออนไลน์ · ส่งขึ้นเซิร์ฟเวอร์แล้ว');localStorage.q=JSON.stringify(qd)}
 function push(code,kind){if(!SB_URL)return;qd=qd.filter(x=>!(x.loc==loc&&x.code==code));qd.push({loc,code,kind,device:dev(),scanned_at:new Date().toISOString()});localStorage.q=JSON.stringify(qd);flush()}
-async function sync(){if(!SB_URL)return;const k=loc;try{if(!sb){await need('supabase');sb=supabase.createClient(SB_URL,SB_KEY)}
- for(let f=0,d;;f+=1000){d=(await sb.from('scans').select('*').eq('loc',k).order('code').range(f,f+999)).data||[];if(loc!=k)return;d.forEach(merge);if(d.length<1000)break}
- sv();draw();flush();
- ch=sb.channel('s'+k).on('postgres_changes',{event:'*',schema:'public',table:'scans',filter:'loc=eq.'+k},p=>{if(p.eventType=='DELETE'){delete sc[p.old.code];ex=ex.filter(e=>e.c!=p.old.code)}else merge(p.new);sv();draw()}).subscribe()}catch(e){console.warn(e)}}
+async function sync(){if(!SB_URL)return;const k=loc;try{st('⏳ กำลังเชื่อมต่อ Supabase...');if(!sb){await need('supabase');sb=supabase.createClient(SB_URL,SB_KEY)}
+ for(let f=0,d;;f+=1000){const r=await sb.from('scans').select('*').eq('loc',k).order('code').range(f,f+999);if(r.error)throw r.error;d=r.data||[];if(loc!=k)return;d.forEach(merge);if(d.length<1000)break}
+ sv();draw();st('🟢 ออนไลน์ · ซิงค์แล้ว');flush();
+ ch=sb.channel('s'+k).on('postgres_changes',{event:'*',schema:'public',table:'scans',filter:'loc=eq.'+k},p=>{if(p.eventType=='DELETE'){delete sc[p.old.code];ex=ex.filter(e=>e.c!=p.old.code)}else merge(p.new);sv();draw()}).subscribe(s=>{if(s=='CHANNEL_ERROR'||s=='TIMED_OUT')st('🟠 Realtime ไม่ทำงาน (ส่งผลสแกนได้ แต่ต้องรีเฟรชเพื่อเห็นของเครื่องอื่น)')})}catch(e){st('🔴 '+(e.message||e)+' · ผลสแกนเก็บในเครื่อง');console.warn(e)}}
 function unsub(){if(ch&&sb)sb.removeChannel(ch);ch=null}
 addEventListener('online',flush);
 // ---- เริ่มต้น ----
