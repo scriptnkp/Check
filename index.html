@@ -31,7 +31,7 @@ main{padding:12px;max-width:720px;margin:auto}.grid{display:grid;grid-template-c
 <p><button class="g" onclick="xf.click()">📥 นำเข้าไฟล์ Excel ใหม่</button><input type="file" id="xf" accept=".xlsx" class="hide"></p></section>
 <section id="scan" class="hide">
 <video id="v" playsinline muted class="hide"></video>
-<div class="row"><button id="cam">📷 เปิดกล้อง</button><input id="man" placeholder="พิมพ์เลขผลิตภัณฑ์ แล้ว Enter" inputmode="numeric"></div>
+<div class="row"><button id="cam">📷 เปิดกล้อง</button><input id="man" placeholder="พิมพ์เลขผลิตภัณฑ์" enterkeyhint="search" autocomplete="off" autocapitalize="off"><button id="go">🔍 ตรวจ</button></div>
 <div id="res">สแกนบาร์โค้ดเพื่อตรวจสอบ</div>
 <div id="prog" style="font-weight:600"></div><div class="bar"><i id="pb" style="width:0"></i></div>
 <div class="row tabs" id="tabs"></div>
@@ -73,7 +73,7 @@ function hit(code){code=code.trim();if(!code||!loc)return;const i=find(code);
   if(r.l==loc){const dup=r[0] in sc;sc[r[0]]=Date.now();sv();beep(900);res('ok',`<b>✓ ${r[0]}${dup?' (สแกนซ้ำ)':''}</b>${t}`)}
   else{if(!ex.some(e=>e.c==code))ex.push({c:code,i});sv();beep(300);res('wn',`<b>⚠ ${r[0]} อยู่ที่เก็บ ${r.l}</b>ไม่ใช่ที่เก็บ ${loc}<br>${t}`)}}
  draw()}
-$('man').onkeydown=e=>{if(e.key=='Enter'){hit(e.target.value);e.target.value=''}};
+const go=()=>{const m=$('man');hit(m.value);m.value='';m.focus()};$('go').onclick=go;$('man').onkeydown=e=>{if(e.key=='Enter')go()};
 $('q').oninput=()=>{lim=100;draw()};$('more').onclick=()=>{lim+=200;draw()};
 $('back').onclick=home;$('reset').onclick=()=>{if(confirm('ล้างผลสแกนที่เก็บ '+loc+'?')){sc={};ex=[];sv();draw()}};
 // โหลดไลบรารีเมื่อใช้งาน: ลองไฟล์ในโฟลเดอร์ vendor ก่อน ไม่เจอค่อยใช้ CDN
