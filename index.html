@@ -21,7 +21,7 @@ main{padding:12px;max-width:720px;margin:auto}.grid{display:grid;grid-template-c
 .tabs button{flex:1;background:var(--card);color:var(--tx);border:1px solid #8884;padding:8px 4px;font-size:14px}.tabs button.on{background:var(--ok);color:#fff}
 .it{background:var(--card);border-radius:10px;padding:10px;margin:6px 0;border-left:6px solid #8885;display:flex;gap:8px;align-items:center}
 .it.ok{background:var(--okbg);border-left-color:var(--ok)}.it.er{background:var(--erbg);border-left-color:var(--er)}.it.wn{background:var(--wnbg);border-left-color:var(--wn)}
-.it div{flex:1;min-width:0}.it small{color:var(--mu);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it div{flex:1;min-width:0}.it small{color:var(--mu);display:block;overflow:hidden;text-overflow:ellipsis}
 .tag{font-size:12px;padding:3px 8px;border-radius:99px;color:#fff;white-space:nowrap}.s01{background:var(--ok)}.s02{background:var(--wn)}.s07{background:var(--er)}.sx{background:#6b7280}
 .hide{display:none}
 </style></head><body>
@@ -46,7 +46,10 @@ let D,rows=[],S=new Map,M=new Map,L={},loc=null,sc={},ex=[],tab=0,lim=100;
 const norm=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'');
 const tag=s=>`<span class="tag ${ST[s]?'s'+s:'sx'}">${s} ${ST[s]||''}</span>`;
 function load(d){D=d;rows=d.rows;S.clear();M.clear();L={};
- rows.forEach((r,i)=>{S.set(r[0],i);if(r[4])M.set(norm(r[4]),i);r.l=d.loc[r[2]];(L[r.l]??=[]).push(i)});home()}
+ rows.forEach((r,i)=>{S.set(r[0],i);if(r[4])M.set(norm(r[4]),i);r.l=d.loc[r[2]];(L[r.l]??=[]).push(i)});
+ const k=i=>rows[i],m=i=>d.mat[k(i)[1]][0];
+ for(const a of Object.values(L))a.sort((x,y)=>m(x)<m(y)?-1:m(x)>m(y)?1:k(x)[6]<k(y)[6]?-1:k(x)[6]>k(y)[6]?1:k(x)[0].localeCompare(k(y)[0],'en',{numeric:true}));
+ home()}
 function find(c){c=c.trim();let i=S.get(c);if(i==null)i=S.get(c.replace(/^0+/,''));if(i==null)i=M.get(norm(c));return i}
 const sv=()=>localStorage.setItem('sc:'+loc,JSON.stringify({sc,ex}));
 function home(){loc=null;stop();$('home').classList.remove('hide');$('scan').classList.add('hide');$('back').classList.add('hide');$('ttl').textContent='เลือกที่เก็บสินค้า';
@@ -60,14 +63,14 @@ function draw(){const all=L[loc],n=Object.keys(sc).length;$('prog').textContent=
  const names=[`ยังไม่สแกน (${all.length-n})`,`สแกนแล้ว (${n})`,`นอกที่เก็บ/ไม่พบ (${ex.length})`];
  $('tabs').innerHTML=names.map((t,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};lim=100;draw()">${t}</button>`).join('');
  const q=norm($('q').value);let h='',items;
- if(tab==2){items=ex.filter(e=>!q||norm(e.c).includes(q));h=items.slice(0,lim).map(e=>`<div class="it ${e.i==null?'er':'wn'}"><div><b>${e.c}</b><small>${e.i==null?'ไม่พบในฐานข้อมูล':'อยู่ที่เก็บ '+rows[e.i].l+' · '+rows[e.i][5]}</small></div>${e.i==null?'':tag(rows[e.i][6])}</div>`).join('')}
+ if(tab==2){items=ex.filter(e=>!q||norm(e.c).includes(q));h=items.slice(0,lim).map(e=>`<div class="it ${e.i==null?'er':'wn'}"><div><b>${e.c}</b><small>${e.i==null?'ไม่พบในฐานข้อมูล':'อยู่ที่เก็บ '+rows[e.i].l+' · '+D.mat[rows[e.i][1]][0]+' '+D.mat[rows[e.i][1]][1]}</small></div>${e.i==null?'':tag(rows[e.i][6])}</div>`).join('')}
  else{items=all.filter(i=>(tab==1)==(rows[i][0] in sc)&&(!q||rows[i][0].includes(q)||norm(rows[i][4]).includes(q)));
-  h=items.slice(0,lim).map(i=>{const r=rows[i],d=D.mat[r[1]];return `<div class="it ${r[0] in sc?'ok':''}"><div><b>${r[0]}</b><small>${D.nm[r[5]]} · ${d[1]}</small><small>${r[4]||''} ${r[7]}</small></div>${tag(r[6])}</div>`}).join('')}
+  h=items.slice(0,lim).map(i=>{const r=rows[i],d=D.mat[r[1]];return `<div class="it ${r[0] in sc?'ok':''}"><div><b>${r[0]}</b><small><b>${d[0]}</b> · ${d[1]}</small><small>${D.nm[r[5]]} · ${r[4]||''} ${r[7]}</small></div>${tag(r[6])}</div>`}).join('')}
  $('list').innerHTML=h||'<p style="color:var(--mu);text-align:center">ไม่มีรายการ</p>';$('more').classList.toggle('hide',items.length<=lim)}
 function beep(f){try{navigator.vibrate?.(80);const a=new AudioContext(),o=a.createOscillator();o.frequency.value=f;o.connect(a.destination);o.start();o.stop(a.currentTime+.12)}catch{}}
 function hit(code){code=code.trim();if(!code||!loc)return;const i=find(code);
  if(i==null){if(!ex.some(e=>e.c==code))ex.push({c:code,i:null});sv();beep(200);res('er',`<b>✗ ไม่พบในฐานข้อมูล</b>${code}`)}
- else{const r=rows[i];const t=`${tag(r[6])}<br>${D.nm[r[5]]} · ${D.mat[r[1]][1]}`;
+ else{const r=rows[i];const t=`${tag(r[6])}<br><b>${D.mat[r[1]][0]}</b> · ${D.mat[r[1]][1]}<br>${D.nm[r[5]]}`;
   if(r.l==loc){const dup=r[0] in sc;sc[r[0]]=Date.now();sv();beep(900);res('ok',`<b>✓ ${r[0]}${dup?' (สแกนซ้ำ)':''}</b>${t}`)}
   else{if(!ex.some(e=>e.c==code))ex.push({c:code,i});sv();beep(300);res('wn',`<b>⚠ ${r[0]} อยู่ที่เก็บ ${r.l}</b>ไม่ใช่ที่เก็บ ${loc}<br>${t}`)}}
  draw()}
